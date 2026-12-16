@@ -1,8 +1,8 @@
 package com.corne.trims;
 
 import static com.corne.trims.Catalog.*;
-import java.io.*;
-import java.nio.file.*;
+import com.google.gson.*;
+import java.nio.charset.StandardCharsets;
 import java.util.*;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.fabricmc.api.ClientModInitializer;
@@ -19,11 +19,42 @@ import net.minecraft.world.item.component.CustomModelData;
 public final class Trims implements ClientModInitializer {
     private static Choices choices;
     private static int ticks;
-    private record Fingerprint(net.minecraft.core.component.DataComponentPatch patch,String signature){}
+    private record Fingerprint(net.minecraft.core.component.DataComponentPatch patch,String signature,String original){}
     private static final Map<ItemStack,Fingerprint> cache=new WeakHashMap<>();
     static UUID id(ItemStack stack){return ((StackId)(Object)stack).clienttrims$id();}
     static Choices.Style style(UUID id){return choices.style(id);}
+    static List<Choices.Style> recoverable(String type){return choices.recoverable(type);}
     static boolean save(UUID id,Choices.Style style){return choices.save(id,style);}
+
+    // Codec maps can arrive in a different order each login. Preserve list
+    // order (including lore lines), but sort object keys at every depth.
+    private static JsonElement canonical(JsonElement value){
+        if(value.isJsonObject()){
+            var obj=value.getAsJsonObject();
+            var sorted=new JsonObject();
+            for(String key:new TreeSet<>(obj.keySet()))sorted.add(key,canonical(obj.get(key)));
+            return sorted;
+        }
+        if(value.isJsonArray()){
+            var out=new JsonArray();
+            for(var item:value.getAsJsonArray())out.add(canonical(item));
+            return out;
+        }
+        return value;
+    }
+    static String digest(String value){
+        return UUID.nameUUIDFromBytes(value.getBytes(StandardCharsets.UTF_8)).toString();
+    }
+    static String signature(JsonElement data){
+        var sorted=canonical(data);
+        String exact=digest(sorted.toString());
+        if(sorted.isJsonObject()){
+            var obj=sorted.getAsJsonObject();
+            obj.remove("minecraft:lore");
+            obj.remove("minecraft:custom_data");
+        }
+        return "v2:"+exact+":"+digest(sorted.toString());
+    }
 
     private static void track(Map<StackId,Choices.Mark> items,ItemStack stack,int slot,
                               net.minecraft.core.RegistryAccess registries){
@@ -34,12 +65,13 @@ public final class Trims implements ClientModInitializer {
         if(fp==null || !fp.patch.equals(patch)){
             var stable=patch.forget(c->c==DataComponents.DAMAGE);
             var ops=registries.createSerializationContext(com.mojang.serialization.JsonOps.INSTANCE);
-            String data=net.minecraft.core.component.DataComponentPatch.CODEC.encodeStart(ops,stable)
-                .result().map(Object::toString).orElse(type);
-            fp=new Fingerprint(patch,UUID.nameUUIDFromBytes(data.getBytes(java.nio.charset.StandardCharsets.UTF_8)).toString());
+            JsonElement data=net.minecraft.core.component.DataComponentPatch.CODEC.encodeStart(ops,stable)
+                .result().orElse(null);
+            if(data==null)return; // retry after registries and components finish loading
+            fp=new Fingerprint(patch,signature(data),digest(data.toString()));
             cache.put(stack,fp);
         }
-        items.put((StackId)(Object)stack,new Choices.Mark(type,fp.signature,stack.getDamageValue(),slot));
+        items.put((StackId)(Object)stack,new Choices.Mark(type,fp.signature,stack.getDamageValue(),slot,fp.original));
     }
     private static void scan(net.minecraft.client.player.LocalPlayer player){
         Map<StackId,Choices.Mark> items=new LinkedHashMap<>();

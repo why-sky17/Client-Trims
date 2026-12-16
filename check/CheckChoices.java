@@ -12,6 +12,48 @@ public class CheckChoices {
     }
     static Mark mark(int slot,int damage){return new Mark("netherite_pickaxe","identical",damage,slot);}
     static void check(boolean ok){if(!ok)throw new AssertionError();}
+    static Mark packet(String json,int slot,int wear){
+        var data=com.google.gson.JsonParser.parseString(json);
+        return new Mark("netherite_pickaxe",Trims.signature(data),wear,slot,Trims.digest(data.toString()));
+    }
+    static void reconnect(Path file)throws Exception{
+        Mark first=packet("{a:{x:1,y:2},b:[1,2]}",6,83);
+        Mark reordered=packet("{b:[1,2],a:{y:2,x:1}}",6,83);
+        check(!first.original().equals(reordered.original()) && first.signature().equals(reordered.signature()));
+        check(!first.signature().equals(packet("{a:{x:1,y:2},b:[2,1]}",6,83).signature()));
+        var id=UUID.randomUUID();
+        Files.writeString(file,id+"=snout/amethyst_shard/netherite_pickaxe/"+first.original()+"/83/6"+System.lineSeparator());
+        var c=new Choices(file);
+        var pick=new Pick();
+        c.reconcile(Map.of(pick,reordered));
+        check(id.equals(pick.id) && c.flush());
+        c=new Choices(file);
+        pick=new Pick();
+        c.reconcile(Map.of(pick,packet("{a:{x:1,y:2},b:[1,2]}",9,90)));
+        check(id.equals(pick.id));
+        c.reconcile(Map.of(pick,packet("{a:{x:1,y:2},b:[1,2]}",-1,90)));
+        check(c.flush() && new Choices(file).saved.get(id).mark().slot()==9);
+        c=new Choices(file);
+        pick=new Pick();
+        c.reconcile(Map.of(pick,packet("{a:0}",9,90)));
+        check(c.style(pick.id)==null);
+        c.reconcile(Map.of(pick,packet("{a:{x:1,y:2},b:[1,2],'minecraft:lore':['new']}",9,90)));
+        check(id.equals(pick.id));
+        check(c.save(id,null));
+        c=new Choices(file);
+        pick=new Pick();
+        c.reconcile(Map.of(pick,first));
+        check(c.style(pick.id)==null);
+        UUID second=UUID.randomUUID();
+        Files.writeString(file,id+"=snout/amethyst_shard/netherite_pickaxe/old1/83/6\n"+
+            second+"=ward/emerald/netherite_pickaxe/old2/83/6\n");
+        c=new Choices(file);
+        pick=new Pick();
+        c.reconcile(Map.of(pick,first));
+        check(c.style(pick.id)==null && c.recoverable(first.type()).size()==2);
+        check(c.recoverable("netherite_axe").isEmpty());
+        System.out.println("Reordered components, old save, rejoin, cursor, delayed metadata and removal passed");
+    }
     public static void main(String[] args)throws Exception{
         net.minecraft.SharedConstants.tryDetectVersion();
         net.minecraft.server.Bootstrap.bootStrap();
@@ -43,6 +85,7 @@ public class CheckChoices {
                 Strike.sparks((x,y,size,rgb)->check(x>=10 && y>=37 && x+size<=76 && y+size<=88),hit,t);
         }
         Path file=Path.of(args[0]);
+        reconnect(file);
         Files.writeString(file,"netherite_pickaxe=snout/amethyst_shard\nnetherite_axe=ward/emerald\n");
         Choices c=new Choices(file);
         Pick a=new Pick(),b=new Pick();

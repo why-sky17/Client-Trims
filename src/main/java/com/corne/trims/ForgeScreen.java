@@ -20,6 +20,8 @@ final class ForgeScreen extends Screen {
     private final List<ItemStack> stamps=new ArrayList<>(), dyes=new ArrayList<>();
     private int selected, page, pattern, color=3, age=-1;
     private String message="";
+    private List<Choices.Style> recovered=List.of();
+    private int recoveryIndex;
     private ItemStack preview;
     private int left,top;
     private static final String[] HAMMER={
@@ -54,6 +56,8 @@ final class ForgeScreen extends Screen {
     private Choices.Style style(){return new Choices.Style(pattern,color);}
     private void choose(int i){
         selected=i;
+        recovered=Trims.recoverable(key());
+        recoveryIndex=0;
         var s=Trims.style(selectedId());
         if(s!=null){pattern=s.pattern();color=s.color();}
         refresh();
@@ -89,8 +93,21 @@ final class ForgeScreen extends Screen {
         return cell<metals.length?cell:-1;
     }
     public boolean mouseClicked(MouseButtonEvent e,boolean twice){
-        if(e.button()!=InputConstants.MOUSE_BUTTON_LEFT) return false;
         int x=(int)e.x()-left,y=(int)e.y()-top;
+        if(e.button()==InputConstants.MOUSE_BUTTON_RIGHT && hit(x,y,21,151,216,36)){
+            if(age>=0 && age<16)return true;
+            int i=page*24+(y-151)/18*12+(x-21)/18;
+            if(i>=gear.size())return true;
+            if(i!=selected)choose(i);
+            if(recovered.isEmpty()){message="No other saves";return true;}
+            var s=recovered.get(recoveryIndex);
+            pattern=s.pattern();color=s.color();
+            refresh();
+            message="Saved "+(recoveryIndex+1)+"/"+recovered.size();
+            recoveryIndex=(recoveryIndex+1)%recovered.size();
+            return true;
+        }
+        if(e.button()!=InputConstants.MOUSE_BUTTON_LEFT) return false;
         if(hit(x,y,235,5,16,14)){onClose();return true;}
         if(age>=0 && age<16 || gear.isEmpty())return true;
         if(hit(x,y,86,36,162,36)){
@@ -204,6 +221,7 @@ final class ForgeScreen extends Screen {
             }
         }
         String info=gear.isEmpty()?"Carry a tool, weapon or elytra to begin":"Select gear, then click the hammer";
+        if(!recovered.isEmpty())info=message.startsWith("Saved ")?"Click the hammer to apply this save":"Right-click gear for saved trims";
         text(g,info,(W-font.width(info))/2,190);
         g.nextStratum();
         if(time>=0 && time<19){

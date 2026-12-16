@@ -9,7 +9,22 @@ final class Choices {
     record Style(int pattern,int color) {
         String path(){return patterns[pattern]+"/"+metals[color];}
     }
-    record Mark(String type,String signature,int damage,int slot) {}
+    record Mark(String type,String signature,int damage,int slot,String original) {
+        Mark(String type,String signature,int damage,int slot){this(type,signature,damage,slot,signature);}
+        int priority(Mark old){
+            if(!type.equals(old.type))return -1;
+            boolean sameSlot=slot>=0 && slot==old.slot, sameWear=damage==old.damage;
+            if(signature.equals(old.signature) || original.equals(old.signature))
+                return sameSlot && sameWear?0:sameWear?1:sameSlot?2:3;
+            // Keep name, enchants and other components mandatory when server
+            // lore or plugin data changes. Never guess on a slot alone.
+            if(!sameSlot || !sameWear || !signature.startsWith("v2:"))return -1;
+            if(old.signature.startsWith("v2:"))
+                return signature.substring(signature.lastIndexOf(':')).equals(
+                    old.signature.substring(old.signature.lastIndexOf(':')))?4:-1;
+            return 5; // pre-1.1.2 hashes cannot be decoded. Unique slot + wear only.
+        }
+    }
     record Entry(Mark mark,Style style) {}
     final Map<UUID,Entry> saved=new LinkedHashMap<>();
     final Map<String,Style> legacy=new HashMap<>();
@@ -38,17 +53,25 @@ final class Choices {
         Entry e=saved.get(id);
         return e==null?null:e.style;
     }
+    List<Style> recoverable(String type){
+        return saved.entrySet().stream()
+            .filter(e->!live.containsKey(e.getKey()) && e.getValue().mark.type.equals(type))
+            .map(e->e.getValue().style).distinct().sorted(Comparator.comparing(Style::path)).toList();
+    }
     // Reserve surviving stack identities first. After a server refresh, match all
     // exact positions before allowing a moved item to claim a remaining record.
     void reconcile(Map<StackId,Mark> items){
+        var previous=new HashMap<>(live);
         live.clear();
         List<StackId> fresh=new ArrayList<>();
         for(var item:items.keySet()){
             UUID id=item.clienttrims$id();
-            if(id==null || live.containsKey(id))fresh.add(item);
-            else bind(item,items.get(item),id);
+            Mark now=items.get(item),before=previous.get(id);
+            boolean metadataArrived=before!=null && !before.signature.equals(now.signature);
+            if(id==null || live.containsKey(id) || (!saved.containsKey(id) && metadataArrived))fresh.add(item);
+            else bind(item,now,id);
         }
-        for(int pass=0;pass<4 && !fresh.isEmpty();pass++){
+        for(int pass=0;pass<6 && !fresh.isEmpty();pass++){
             for(var it=fresh.iterator();it.hasNext();){
                 var item=it.next();
                 Mark m=items.get(item);
@@ -56,9 +79,7 @@ final class Choices {
                 for(var row:saved.entrySet()){
                     if(live.containsKey(row.getKey()))continue;
                     Mark old=row.getValue().mark;
-                    if(!m.type.equals(old.type) || !m.signature.equals(old.signature))continue;
-                    boolean slot=m.slot==old.slot,damage=m.damage==old.damage;
-                    if((slot && damage?0:damage?1:slot?2:3)!=pass)continue;
+                    if(m.priority(old)!=pass)continue;
                     if(match!=null){match=null;break;}
                     match=row.getKey();
                 }
@@ -73,6 +94,9 @@ final class Choices {
         Style s=style(id);
         if(s==null && m.slot>=0)s=legacy.remove(m.type);
         if(s!=null){
+            Entry prior=saved.get(id);
+            // The cursor is not a permanent inventory position.
+            if(m.slot<0 && prior!=null)return;
             Entry e=new Entry(m,s);
             if(!e.equals(saved.put(id,e)))dirty=true;
         }
@@ -96,7 +120,10 @@ final class Choices {
         try{
             Path tmp=file.resolveSibling(file.getFileName()+".tmp");
             try(var out=Files.newOutputStream(tmp)){p.store(out,"Client Trims per stack");}
-            Files.move(tmp,file,StandardCopyOption.REPLACE_EXISTING);
+            try{Files.move(tmp,file,StandardCopyOption.ATOMIC_MOVE,StandardCopyOption.REPLACE_EXISTING);}
+            catch(AtomicMoveNotSupportedException unsupported){
+                Files.move(tmp,file,StandardCopyOption.REPLACE_EXISTING);
+            }
             dirty=false;
             return true;
         }catch(IOException e){return false;}
