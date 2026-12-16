@@ -1,29 +1,29 @@
 # Client Trims
 
-Apply cosmetic patterns to tools, weapons and elytra on your client.
+Got two identical pickaxes? Give one a gold trim and the other a diamond one so you can tell them apart at a glance.
 
-## Install
+Press **U** to open the smithing table. Pick an item, choose a pattern and colour, then **click the hammer once**. Wait for the animation to finish and you're done. Changed your mind? Hit **Esc** while the hammer's still going, or pick **Remove** to take off a trim you've already applied.
 
-Use Minecraft Java **26.3** with Fabric Loader 0.19.0 or newer, Java 25 and Fabric API for 26.3.
+You can trim weapons and elytra too. You don't need templates or materials, and other players still see your usual gear.
 
-Download [`clienttrims-1.1.1+26.3.jar`](https://github.com/why-sky17/Client-Trims/releases/latest) and place it in your client-side `mods` folder. Remove any older copy and restart the game.
+If you've moved things around in your inventory, reopen the table to refresh the list. You can rebind **U** under **Controls → Inventory**.
 
-## Use
+## Installation
 
-Press **U** to open the cosmetic smithing table. Choose an inventory item, a pattern and a colour, then click the hammer. The third strike saves the trim. Press Esc before it lands to cancel, or select Remove to clear that item.
+[Download clienttrims-1.1.1+26.3.jar](https://github.com/why-sky17/Client-Trims/releases/latest) for **Minecraft Java 26.3**. You'll need Java 25, Fabric Loader 0.19.0 or newer and Fabric API for 26.3.
 
-The appearance is local to your client. Other players do not see these changes. The mod does not consume your materials or change server inventory. Reopen the screen after moving items. The key can be changed under Controls in the Inventory category.
+Drop the JAR into your `mods` folder and restart Minecraft. If you're updating, take out the old JAR first.
 
-## Build and check
+## Building from source
 
-Use Python 3.10+ and set `JAVA_HOME` to a JDK 25 installation. Launch Minecraft 26.3 with Fabric Loader 0.19.5 in Modrinth App once. Replace the paths below with your local copies. On Windows the metadata directory is usually `%APPDATA%/ModrinthApp/meta`.
+Set `JAVA_HOME` to your JDK 25 folder and use Python 3.10 or newer. Launch Minecraft 26.3 with Fabric Loader 0.19.5 once in the Modrinth App so the build can find the game libraries.
+
+From the repo folder, run this with the paths to your own files. On Windows, the Modrinth `meta` folder is usually at `%APPDATA%/ModrinthApp/meta`.
 
 ```sh
 python build.py "path/to/ModrinthApp/meta" "path/to/fabric-api-0.169.0+26.3.jar"
 ```
 
-The build writes to `out/`. The build generates original inlay masks using the local client JAR. Checks cover 792 item definitions, 198 wing layers, per-item choices, removal and three Fabric mixin hooks. This build has not been tested in-game.
+The build uses your local Minecraft textures to work out where the inlays fit. It checks 792 item definitions, 198 wing layers and three mixin hooks. It also checks that changing or removing a trim only affects the item you picked. Once the checks pass, you'll find the JAR in `out/`.
 
-## License
-
-[MIT](LICENSE)
+[MIT license](LICENSE)
