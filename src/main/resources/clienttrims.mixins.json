@@ -1,0 +1,4 @@
+{
+  "required": true, "package": "com.corne.trims.mixin", "compatibilityLevel": "JAVA_25",
+  "client": ["StackMixin", "ItemMixin", "WingMixin"], "injectors": {"defaultRequire": 1}
+}

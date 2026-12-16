@@ -1,0 +1,29 @@
+{
+  "schemaVersion": 1,
+  "id": "clienttrims",
+  "version": "1.1.1+26.3",
+  "name": "Client Trims",
+  "environment": "client",
+  "description": "A cosmetic smithing table for your tools and wings.",
+  "entrypoints": {
+    "client": [
+      "com.corne.trims.Trims"
+    ]
+  },
+  "mixins": [
+    "clienttrims.mixins.json"
+  ],
+  "depends": {
+    "fabricloader": ">=0.19.0",
+    "minecraft": "26.3",
+    "fabric-api": "*",
+    "java": ">=25"
+  },
+  "license": "MIT",
+  "authors": [
+    "why-sky17"
+  ],
+  "contact": {
+    "sources": "https://github.com/why-sky17/Client-Trims"
+  }
+}
