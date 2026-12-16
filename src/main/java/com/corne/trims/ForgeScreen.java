@@ -166,6 +166,8 @@ final class ForgeScreen extends Screen {
         super.extractRenderState(g,mx,my,delta);
         int x=mx-left,y=my-top;
         String tip=null;
+        ItemStack hovered=null;
+        String gearInfo=null;
         var pose=g.pose();pose.pushMatrix();pose.translate(left,top);
         g.fill(0,1,W,H-1,0xff141414);g.fill(1,0,W-1,H,0xff141414);
         bevel(g,1,1,W-2,H-2,0xffc6c6c6,true);
@@ -186,7 +188,7 @@ final class ForgeScreen extends Screen {
             pose.pushMatrix();pose.translate(23,42+impact*2);pose.scale(2.5f,2.5f);
             g.item(striking?gear.get(selected):preview,0,0);
             pose.popMatrix();
-            if(hit(x,y,9,36,68,53))tip="Preview: "+gear.get(selected).getHoverName().getString();
+            if(hit(x,y,9,36,68,53))hovered=gear.get(selected);
         }
         boolean hot=hit(x,y,9,92,68,34);
         bevel(g,9,92,68,34,gear.isEmpty()?0xff888888:hot?0xffadb8de:0xffaaaab0,!striking);
@@ -216,12 +218,13 @@ final class ForgeScreen extends Screen {
             slot(g,sx,sy,stack,stack!=null && selected==k,hover);
             if(hover){
                 var saved=Trims.style(Trims.id(stack));
-                tip=locations.get(k)+" - "+stack.getHoverName().getString()+
-                    (saved==null?"":" / "+label(patterns[saved.pattern()])+" "+label(metals[saved.color()]));
+                hovered=stack;
+                gearInfo=locations.get(k)+(saved==null?" / No trim":" / "+label(patterns[saved.pattern()])+" / "+label(metals[saved.color()]));
             }
         }
         String info=gear.isEmpty()?"Carry a tool, weapon or elytra to begin":"Select gear, then click the hammer";
         if(!recovered.isEmpty())info=message.startsWith("Saved ")?"Click the hammer to apply this save":"Right-click gear for saved trims";
+        if(gearInfo!=null)info=gearInfo;
         text(g,info,(W-font.width(info))/2,190);
         g.nextStratum();
         if(time>=0 && time<19){
@@ -231,6 +234,8 @@ final class ForgeScreen extends Screen {
         for(int t:Strike.HITS)if(time>=t && time<t+19)
             Strike.sparks((px,py,size,rgb)->g.fill(px,py,px+size,py+size,rgb),t,time-t);
         pose.popMatrix();
-        if(tip!=null)g.setTooltipForNextFrame(Component.literal(tip),mx,my);
+        // Use the real gear copy so advanced tooltips never show preview-only components.
+        if(hovered!=null)g.setTooltipForNextFrame(font,hovered,mx,my);
+        else if(tip!=null)g.setTooltipForNextFrame(Component.literal(tip),mx,my);
     }
 }

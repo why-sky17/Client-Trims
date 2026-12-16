@@ -6,11 +6,15 @@ Press **U** to open the smithing table. Pick an item, choose a pattern and colou
 
 You can trim weapons and elytra too. You don't need templates or materials, and other players still see your usual gear.
 
+Hover over any piece of gear or the large preview to see its normal Minecraft tooltip, including enchantments. The line below the gear slots shows the hovered item's location and saved trim.
+
+If a trim goes missing after you reconnect, **right-click the item** to cycle through unmatched saves for that type of gear. Click the hammer to apply the choice you want. Each Minecraft instance keeps its own saves. Identical items can still be hard to distinguish if the server replaces them.
+
 If you've moved things around in your inventory, reopen the table to refresh the list. You can rebind **U** under **Controls → Inventory**.
 
 ## Installation
 
-[Download clienttrims-1.1.1+26.3.jar](https://github.com/why-sky17/Client-Trims/releases/latest) for **Minecraft Java 26.3**. You'll need Java 25, Fabric Loader 0.19.0 or newer and Fabric API for 26.3.
+[Download clienttrims-1.1.3+26.3.jar](https://github.com/why-sky17/Client-Trims/releases/latest) for **Minecraft Java 26.3**. You'll need Java 25, Fabric Loader 0.19.0 or newer and Fabric API for 26.3.
 
 Drop the JAR into your `mods` folder and restart Minecraft. If you're updating, take out the old JAR first.
 
